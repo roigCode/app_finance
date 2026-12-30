@@ -1,7 +1,7 @@
 # Despliegue con Docker
 
 - **Estado:** ✅ Implementado
-- **Última actualización:** 2026-07-27
+- **Última actualización:** 2026-12-30
 - **Ámbito:** infraestructura (no es un dominio funcional; complementa a los PRD)
 
 ## Propósito
@@ -25,6 +25,7 @@ navegador ──► :80 (o FINANCE_FRONTEND_PORT)  finance-frontend (nginx)
 
 - El backend **no publica puerto al host**: se accede siempre vía nginx (`http://<host>/api/...`).
 - El frontend usa rutas relativas `/api`, por lo que nginx (`frontend/nginx.conf`) hace de reverse proxy hacia `backend:8080`. Además: fallback SPA a `index.html`, `client_max_body_size 20m` (importación de extractos CSV/Excel), gzip y cache larga para assets con hash.
+- nginx reenvía la cabecera `Host` **con el puerto** (`$http_host`, no `$host`). El navegador envía `Origin` en cada escritura y Spring lo compara con `Host`: si falta el puerto y la app no se publica en el 80, crear, editar, borrar o importar responde `403 Invalid CORS request`, aunque las consultas funcionen. Lo cubre `NginxProxyTest` (backend), que pone el `nginx.conf` real delante de la aplicación completa.
 
 ## Imágenes
 
@@ -50,7 +51,7 @@ docker compose -f docker-compose.prod.yml down              # parar la app (el v
 |---|---|---|
 | `FINANCE_DB_NAME` / `FINANCE_DB_USER` / `FINANCE_DB_PASSWORD` | `finance` / `finance` / `finance` | credenciales de Postgres, inyectadas también al backend |
 | `FINANCE_DATA_DIR` | `./data/postgres` | carpeta del host con los datos de Postgres (bind mount, no volumen con nombre); cambiarla el día que se monte un SSD externo en la Pi |
-| `FINANCE_FRONTEND_PORT` | `80` | puerto host en el que se publica la app |
+| `FINANCE_FRONTEND_PORT` | `80` | puerto host en el que se publica la app; admite `IP:puerto` (p. ej. `127.0.0.1:8090` para que solo sea accesible desde la propia máquina) |
 
 `FINANCE_DATA_DIR` usa un **bind mount** (no un volumen Docker con nombre) para que los datos vivan en una ruta explícita del host — más fácil de hacer backup o de mover a un disco externo sin tocar `docker volume`. La ruta está en `.gitignore` (`data/`).
 
