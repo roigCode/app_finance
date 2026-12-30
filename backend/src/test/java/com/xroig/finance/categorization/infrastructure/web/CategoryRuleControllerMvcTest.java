@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
  * HTTP-contract test for the migrated {@link CategoryRuleController} (stage H6). The branch
  * logic is verified by {@code CategoryRuleServiceTest}; here we pin what the {@code
  * @WebMvcTest} slice adds: bean validation on {@link CategoryRuleRequest}
- * ({@code @NotBlank pattern}/{@code @NotNull categoryId} → 400), the {@link RuleSaved} JSON
+ * ({@code @NotEmpty patterns}/{@code @NotNull categoryId} → 400), the {@link RuleSaved} JSON
  * shape ({@code {rule, recategorized}}), the {@code @ResponseStatus} codes, and the domain
  * exceptions as {@code problem+json} (unknown category → 400, not found → 404).
  */
@@ -46,9 +46,9 @@ class CategoryRuleControllerMvcTest {
     @MockitoBean private UpdateRule updateRule;
     @MockitoBean private DeleteRule deleteRule;
 
-    private static CategoryRuleView view(String pattern) {
+    private static CategoryRuleView view(String... patterns) {
         CategoryView category = new CategoryView(2L, "Comida", TransactionType.EXPENSE, "#000000", null, null);
-        return new CategoryRuleView(1L, pattern, category);
+        return new CategoryRuleView(1L, List.of(patterns), category);
     }
 
     @Test
@@ -57,7 +57,7 @@ class CategoryRuleControllerMvcTest {
 
         assertThat(mvc.get().uri("/api/category-rules"))
                 .hasStatusOk()
-                .bodyJson().extractingPath("$[0].pattern").isEqualTo("mercadona");
+                .bodyJson().extractingPath("$[0].patterns[0]").isEqualTo("mercadona");
     }
 
     @Test
@@ -67,21 +67,34 @@ class CategoryRuleControllerMvcTest {
         assertThat(mvc.post().uri("/api/category-rules")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"pattern":"mercadona","categoryId":2}
+                        {"patterns":["mercadona"],"categoryId":2}
                         """))
                 .hasStatus(HttpStatus.CREATED)
                 .bodyJson().extractingPath("$.recategorized").asNumber().isEqualTo(3);
     }
 
     @Test
-    void create_blankPattern_returns400AndDoesNotCreate() {
+    void create_withoutPatterns_returns400AndDoesNotCreate() {
         assertThat(mvc.post().uri("/api/category-rules")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"pattern":"   ","categoryId":2}
+                        {"patterns":[],"categoryId":2}
                         """))
                 .hasStatus(HttpStatus.BAD_REQUEST);
         verify(createRule, never()).create(any());
+    }
+
+    @Test
+    void create_passesEveryPatternToTheUseCase() {
+        when(createRule.create(any(RuleCommand.class))).thenReturn(new RuleSaved(view("consum", "lidl"), 0));
+
+        assertThat(mvc.post().uri("/api/category-rules")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"patterns":["consum","lidl"],"categoryId":2}
+                        """))
+                .hasStatus(HttpStatus.CREATED);
+        verify(createRule).create(new RuleCommand(List.of("consum", "lidl"), 2L));
     }
 
     @Test
@@ -89,7 +102,7 @@ class CategoryRuleControllerMvcTest {
         assertThat(mvc.post().uri("/api/category-rules")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"pattern":"mercadona"}
+                        {"patterns":["mercadona"]}
                         """))
                 .hasStatus(HttpStatus.BAD_REQUEST);
     }
@@ -109,7 +122,7 @@ class CategoryRuleControllerMvcTest {
         assertThat(mvc.post().uri("/api/category-rules")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"pattern":"mercadona","categoryId":2}
+                        {"patterns":["mercadona"],"categoryId":2}
                         """))
                 .hasStatus(HttpStatus.BAD_REQUEST)
                 .hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
@@ -124,7 +137,7 @@ class CategoryRuleControllerMvcTest {
         assertThat(mvc.put().uri("/api/category-rules/{id}", 99)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"pattern":"mercadona","categoryId":2}
+                        {"patterns":["mercadona"],"categoryId":2}
                         """))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson().extractingPath("$.detail").isEqualTo("Regla no encontrada");
@@ -137,10 +150,10 @@ class CategoryRuleControllerMvcTest {
         assertThat(mvc.put().uri("/api/category-rules/{id}", 5)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"pattern":"lidl","categoryId":2}
+                        {"patterns":["lidl"],"categoryId":2}
                         """))
                 .hasStatusOk()
-                .bodyJson().extractingPath("$.rule.pattern").isEqualTo("lidl");
+                .bodyJson().extractingPath("$.rule.patterns[0]").isEqualTo("lidl");
     }
 
     @Test

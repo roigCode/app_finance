@@ -22,7 +22,7 @@ class RuleDirectoryAdapter implements RuleDirectory {
         return queries.findAll().stream().map(view -> {
             CategoryView category = view.category();
             Long accountId = category.account() == null ? null : category.account().id();
-            return new ImportRule(view.pattern(), category.id(), category.type(), accountId);
+            return new ImportRule(view.patterns(), category.id(), category.type(), accountId);
         }).toList();
     }
 }

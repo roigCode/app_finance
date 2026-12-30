@@ -68,22 +68,33 @@ test.describe('Categorías', () => {
   test('alta, edición y borrado de una regla de categorización', async ({ page }) => {
     await page.getByRole('button', { name: '+ Nueva regla' }).click();
     const form = ruleDialog(page);
-    await form.getByLabel('Patrón').fill('SUPERMERCADOE2E');
+    // Con Enter se añade la palabra sin enviar el formulario; la última se guarda sin Enter.
+    const words = form.getByRole('textbox', { name: 'Palabras' });
+    await words.fill('SUPERMERCADOE2E');
+    await words.press('Enter');
+    await expect(form.getByRole('button', { name: 'Quitar SUPERMERCADOE2E' })).toBeVisible();
+    await expect(words).toHaveValue('');
+    await words.fill('ULTRAMARINOSE2E');
     await form.getByLabel('Categoría').selectOption({ label: 'Alimentación (gasto) · Global' });
     await form.getByRole('button', { name: 'Guardar' }).click();
     await expect(form).toBeHidden();
 
     const row = page.locator('.rules-card tbody tr', { hasText: 'SUPERMERCADOE2E' });
-    await expect(row).toBeVisible();
+    await expect(row.locator('code')).toHaveText(['SUPERMERCADOE2E', 'ULTRAMARINOSE2E']);
 
+    // Edición: se quita una palabra y se añaden muchas de golpe, más allá de los 255
+    // caracteres que admitía antes una regla entera.
     await row.getByRole('button', { name: 'Editar' }).click();
-    await ruleDialog(page).getByLabel('Patrón').fill('SUPERMERCADOE2E|MERCADONAE2E');
-    await ruleDialog(page).getByRole('button', { name: 'Guardar' }).click();
-    await expect(page.locator('.rules-card tbody tr', { hasText: 'SUPERMERCADOE2E|MERCADONAE2E' })).toBeVisible();
+    await form.getByRole('button', { name: 'Quitar ULTRAMARINOSE2E' }).click();
+    const many = Array.from({ length: 40 }, (_, i) => `COMERCIOE2E${i}`);
+    await words.fill(many.join('|'));
+    await words.press('Enter');
+    await form.getByRole('button', { name: 'Guardar' }).click();
+    await expect(form).toBeHidden();
+    await expect(row.locator('code')).toHaveText(['SUPERMERCADOE2E', ...many]);
 
     page.once('dialog', d => d.accept());
-    await page.locator('.rules-card tbody tr', { hasText: 'SUPERMERCADOE2E|MERCADONAE2E' })
-      .getByRole('button', { name: 'Eliminar' }).click();
-    await expect(page.locator('.rules-card tbody tr', { hasText: 'SUPERMERCADOE2E' })).toHaveCount(0);
+    await row.getByRole('button', { name: 'Eliminar' }).click();
+    await expect(row).toHaveCount(0);
   });
 });

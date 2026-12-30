@@ -1,7 +1,9 @@
 package com.xroig.finance.categorization.infrastructure.persistence;
 
 import com.xroig.finance.categories.infrastructure.persistence.CategoryJpaEntity;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -9,7 +11,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Persistence entity for the categorization context, mapped to the existing {@code
@@ -20,6 +28,9 @@ import jakarta.persistence.Table;
  * category_id}. The aggregate references it only by id, so the mapper sets it from {@code
  * getReferenceById} on write and reads {@code getId()} on read; the read adapter navigates
  * it (eagerly) to assemble the nested category in the read model.
+ *
+ * <p>The patterns live one per row in {@code category_rule_patterns}, so their number is
+ * unbounded; {@code SUBSELECT} loads those of every listed rule in a single extra query.
  */
 @Entity
 @Table(name = "category_rules")
@@ -29,8 +40,12 @@ public class CategoryRuleJpaEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private String pattern;
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "category_rule_patterns", joinColumns = @JoinColumn(name = "rule_id"))
+    @OrderColumn(name = "position", nullable = false)
+    @Column(name = "pattern", nullable = false)
+    @Fetch(FetchMode.SUBSELECT)
+    private List<String> patterns = new ArrayList<>();
 
     @ManyToOne(optional = false, fetch = FetchType.EAGER)
     @JoinColumn(name = "category_id")
@@ -47,12 +62,12 @@ public class CategoryRuleJpaEntity {
         this.id = id;
     }
 
-    public String getPattern() {
-        return pattern;
+    public List<String> getPatterns() {
+        return patterns;
     }
 
-    public void setPattern(String pattern) {
-        this.pattern = pattern;
+    public void setPatterns(List<String> patterns) {
+        this.patterns = patterns;
     }
 
     public CategoryJpaEntity getCategory() {

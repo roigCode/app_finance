@@ -238,8 +238,8 @@ public class ImportService implements ImportTransactions, ImportTransfers {
     }
 
     /**
-     * First rule whose pattern (substrings separated by "|", compared without case or
-     * accents) matches the description and whose category is of the row's type and usable
+     * First rule with any pattern contained in the description (compared without case or
+     * accents) and whose category is of the row's type and usable
      * on the row's account (global or owned by it).
      */
     private Long matchRule(String description, TransactionType type, Long accountId,
@@ -250,7 +250,7 @@ public class ImportService implements ImportTransactions, ImportTransfers {
         return ruleList.stream()
                 .filter(rule -> rule.categoryType() == type)
                 .filter(rule -> visibleForAccount(rule.categoryAccountId(), accountId))
-                .filter(rule -> PatternMatcher.matches(rule.pattern(), description))
+                .filter(rule -> PatternMatcher.matches(rule.patterns(), description))
                 .map(ImportRule::categoryId)
                 .findFirst()
                 .orElse(null);

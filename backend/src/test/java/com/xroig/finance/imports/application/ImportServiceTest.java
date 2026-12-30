@@ -189,7 +189,7 @@ class ImportServiceTest {
     @Test
     void matchRule_categorizesByDescriptionWhenNoCategoryColumn() {
         categories.add(new ImportCategory(300, "Supermercado", TransactionType.EXPENSE, null));
-        rules.add(new ImportRule("mercadona|lidl", 300, TransactionType.EXPENSE, null));
+        rules.add(new ImportRule(List.of("mercadona", "lidl"), 300, TransactionType.EXPENSE, null));
 
         NewMovement m = importSingle(
                 row("fecha", "01/01/2024", "importe", "-30", "descripcion", "Compra en MERCADONA"), 1L);
@@ -209,7 +209,7 @@ class ImportServiceTest {
     void matchRule_ignoresRuleOfDifferentTypeOrAccount() {
         // Rule category is INCOME but the row is an expense → must not match.
         categories.add(new ImportCategory(301, "Nómina", TransactionType.INCOME, null));
-        rules.add(new ImportRule("nomina", 301, TransactionType.INCOME, null));
+        rules.add(new ImportRule(List.of("nomina"), 301, TransactionType.INCOME, null));
 
         NewMovement m = importSingle(
                 row("fecha", "01/01/2024", "importe", "-30", "descripcion", "Pago NOMINA"), 1L);

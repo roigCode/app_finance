@@ -44,7 +44,9 @@ export class CategoriesPage implements OnInit {
   editingRuleId: number | null = null;
   ruleError = '';
   ruleInfo = '';
-  ruleForm: RuleRequest = { pattern: '', categoryId: 0 };
+  ruleForm: RuleRequest = { patterns: [], categoryId: 0 };
+  /** Word being typed in the rule form, not yet added to its list. */
+  newPattern = '';
 
   ngOnInit(): void {
     this.load();
@@ -309,7 +311,8 @@ export class CategoriesPage implements OnInit {
 
   openNewRule(): void {
     this.editingRuleId = null;
-    this.ruleForm = { pattern: '', categoryId: this.categories[0]?.id ?? 0 };
+    this.newPattern = '';
+    this.ruleForm = { patterns: [], categoryId: this.categories[0]?.id ?? 0 };
     this.ruleError = '';
     this.ruleInfo = '';
     this.openRuleForm();
@@ -317,7 +320,8 @@ export class CategoriesPage implements OnInit {
 
   openEditRule(rule: CategoryRule): void {
     this.editingRuleId = rule.id!;
-    this.ruleForm = { pattern: rule.pattern, categoryId: rule.category.id! };
+    this.newPattern = '';
+    this.ruleForm = { patterns: [...rule.patterns], categoryId: rule.category.id! };
     this.ruleError = '';
     this.ruleInfo = '';
     this.openRuleForm();
@@ -335,7 +339,47 @@ export class CategoriesPage implements OnInit {
     this.ruleError = '';
   }
 
+  /** Adds the typed word (or several separated by `|`) to the rule. */
+  addPattern(): void {
+    this.addPatterns(this.newPattern.split('|'));
+    this.newPattern = '';
+  }
+
+  /** Pasting a list (separated by `|` or line breaks) adds every word at once. */
+  onPatternPaste(event: ClipboardEvent): void {
+    const words = (event.clipboardData?.getData('text') ?? '').split(/[|\r\n]+/).filter(w => w.trim());
+    if (words.length < 2) return;
+    event.preventDefault();
+    this.addPatterns(words);
+  }
+
+  removePattern(pattern: string): void {
+    this.ruleForm.patterns = this.ruleForm.patterns.filter(p => p !== pattern);
+  }
+
+  /** Skips blanks and words already present (ignoring case and accents, like the backend). */
+  private addPatterns(words: string[]): void {
+    const patterns = [...this.ruleForm.patterns];
+    const seen = new Set(patterns.map(p => this.normalize(p)));
+    for (const word of words.map(w => w.trim())) {
+      const key = this.normalize(word);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      patterns.push(word);
+    }
+    this.ruleForm.patterns = patterns;
+  }
+
+  private normalize(text: string): string {
+    return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
+  }
+
   saveRule(): void {
+    this.addPattern();
+    if (!this.ruleForm.patterns.length) {
+      this.ruleError = 'Añade al menos una palabra.';
+      return;
+    }
     const obs = this.editingRuleId
       ? this.api.updateCategoryRule(this.editingRuleId, this.ruleForm)
       : this.api.createCategoryRule(this.ruleForm);
@@ -344,15 +388,18 @@ export class CategoriesPage implements OnInit {
         this.closeRuleForm();
         this.ruleInfo = result.recategorized > 0
           ? `Regla guardada: ${result.recategorized} movimientos recategorizados de "Otros gastos/ingresos" a "${result.rule.category.name}".`
-          : 'Regla guardada. Ningún movimiento de "Otros gastos/ingresos" coincide con el patrón.';
+          : 'Regla guardada. Ningún movimiento de "Otros gastos/ingresos" coincide con sus palabras.';
         this.load();
       },
-      error: () => this.ruleError = 'Error al guardar la regla.'
+      error: (e: HttpErrorResponse) => this.ruleError = e.error?.detail ?? 'Error al guardar la regla.'
     });
   }
 
   removeRule(rule: CategoryRule): void {
-    if (!confirm(`¿Eliminar la regla "${rule.pattern}"?`)) return;
+    const shown = rule.patterns.slice(0, 3).join(', ');
+    const rest = rule.patterns.length - 3;
+    const words = rest > 0 ? `${shown} y ${rest} más` : shown;
+    if (!confirm(`¿Eliminar la regla de "${rule.category.name}" (${words})?`)) return;
     this.api.deleteCategoryRule(rule.id!).subscribe(() => this.load());
   }
 }

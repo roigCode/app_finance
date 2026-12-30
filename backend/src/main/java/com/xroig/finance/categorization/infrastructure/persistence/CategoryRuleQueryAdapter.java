@@ -25,7 +25,7 @@ public class CategoryRuleQueryAdapter implements CategoryRuleQueryPort {
 
     @Override
     public List<CategoryRuleView> findAll() {
-        return jpa.findAll().stream().map(CategoryRuleQueryAdapter::toView).toList();
+        return jpa.findAllByOrderByIdAsc().stream().map(CategoryRuleQueryAdapter::toView).toList();
     }
 
     @Override
@@ -34,7 +34,7 @@ public class CategoryRuleQueryAdapter implements CategoryRuleQueryPort {
     }
 
     private static CategoryRuleView toView(CategoryRuleJpaEntity entity) {
-        return new CategoryRuleView(entity.getId(), entity.getPattern(),
+        return new CategoryRuleView(entity.getId(), List.copyOf(entity.getPatterns()),
                 CategoryQueryAdapter.toView(entity.getCategory()));
     }
 }
