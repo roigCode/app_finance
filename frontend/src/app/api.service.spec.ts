@@ -470,7 +470,7 @@ describe('ApiService', () => {
     });
 
     it('createCategoryRule', () => {
-      const body: RuleRequest = { pattern: 'MERCADONA', categoryId: 4 };
+      const body: RuleRequest = { patterns: ['MERCADONA', 'LIDL'], categoryId: 4 };
       service.createCategoryRule(body).subscribe();
       const req = http.expectOne('/api/category-rules');
       expect(req.request.method).toBe('POST');
@@ -479,7 +479,7 @@ describe('ApiService', () => {
     });
 
     it('updateCategoryRule', () => {
-      const body: RuleRequest = { pattern: 'MERCADONA', categoryId: 4 };
+      const body: RuleRequest = { patterns: ['MERCADONA', 'LIDL'], categoryId: 4 };
       service.updateCategoryRule(2, body).subscribe();
       expect(http.expectOne('/api/category-rules/2').request.method).toBe('PUT');
     });

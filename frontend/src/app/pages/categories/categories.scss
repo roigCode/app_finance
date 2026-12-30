@@ -72,6 +72,45 @@ h2 {
   font-size: .82rem;
 }
 
+.pattern-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.patterns-field {
+  flex: 1 1 100%;
+
+  .pattern-list {
+    margin-top: .75rem;
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+
+  .chip {
+    font-family: var(--mono);
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .chip-remove {
+    border: none;
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 11px;
+    padding: 2px;
+
+    &:hover {
+      color: var(--neg);
+    }
+  }
+}
+
 .rules-card {
   margin-top: 1rem;
 

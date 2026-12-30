@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { ApiService } from '../../api.service';
@@ -34,7 +35,7 @@ describe('CategoriesPage', () => {
   const bankCategory: Category = { id: 30, name: 'Propia de cuenta', type: 'EXPENSE', color: '#c00', account };
 
   const categories: Category[] = [nomina, otrosIngresos, alimentacion, vivienda, superSub, bankCategory];
-  const rule: CategoryRule = { id: 1, pattern: 'MERCADONA', category: alimentacion };
+  const rule: CategoryRule = { id: 1, patterns: ['MERCADONA', 'LIDL'], category: alimentacion };
 
   function create(cats: Category[] = categories): CategoriesPage {
     api = {
@@ -387,19 +388,20 @@ describe('CategoriesPage', () => {
       const page = create();
       page.openNewRule();
       expect(page.editingRuleId).toBeNull();
-      expect(page.ruleForm).toEqual({ pattern: '', categoryId: categories[0].id });
+      expect(page.ruleForm).toEqual({ patterns: [], categoryId: categories[0].id });
     });
 
-    it('openEditRule precarga el patrón y la categoría de la regla', () => {
+    it('openEditRule precarga las palabras y la categoría de la regla', () => {
       const page = create();
       page.openEditRule(rule);
       expect(page.editingRuleId).toBe(rule.id);
-      expect(page.ruleForm).toEqual({ pattern: rule.pattern, categoryId: rule.category.id });
+      expect(page.ruleForm).toEqual({ patterns: rule.patterns, categoryId: rule.category.id });
     });
 
     it('saveRule informa de cuántos movimientos se recategorizaron', () => {
       const page = create();
       api.createCategoryRule.mockReturnValue(of({ rule, recategorized: 3 }));
+      page.newPattern = 'lidl';
       page.saveRule();
       expect(page.ruleInfo).toContain('3 movimientos recategorizados');
     });
@@ -407,6 +409,7 @@ describe('CategoriesPage', () => {
     it('saveRule informa de que ninguno coincidía si recategorized es 0', () => {
       const page = create();
       api.createCategoryRule.mockReturnValue(of({ rule, recategorized: 0 }));
+      page.newPattern = 'lidl';
       page.saveRule();
       expect(page.ruleInfo).toContain('Ningún movimiento');
     });
@@ -421,8 +424,91 @@ describe('CategoriesPage', () => {
     it('en error, fija ruleError', () => {
       const page = create();
       api.createCategoryRule.mockReturnValue(throwError(() => new Error('down')));
+      page.newPattern = 'lidl';
       page.saveRule();
       expect(page.ruleError).toBe('Error al guardar la regla.');
+    });
+
+    it('muestra el motivo que devuelve el backend si lo hay', () => {
+      const page = create();
+      const detail = 'Cada palabra de la regla puede tener como máximo 255 caracteres';
+      api.createCategoryRule.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 400, error: { detail } })));
+      page.newPattern = 'x'.repeat(256);
+      page.saveRule();
+      expect(page.ruleError).toBe(detail);
+    });
+
+    it('addPattern añade la palabra recortada y vacía el campo', () => {
+      const page = create();
+      page.openNewRule();
+      page.newPattern = '  consum ';
+      page.addPattern();
+      expect(page.ruleForm.patterns).toEqual(['consum']);
+      expect(page.newPattern).toBe('');
+    });
+
+    it('addPattern separa por | y salta vacías y repetidas (sin mayúsculas ni acentos)', () => {
+      const page = create();
+      page.openNewRule();
+      page.newPattern = 'Nómina|lidl||NOMINA| Lidl |spar';
+      page.addPattern();
+      expect(page.ruleForm.patterns).toEqual(['Nómina', 'lidl', 'spar']);
+    });
+
+    function pasteEvent(text: string) {
+      return { clipboardData: { getData: () => text }, preventDefault: vi.fn() } as unknown as ClipboardEvent;
+    }
+
+    it('pegar una lista (con | o saltos de línea) añade todas las palabras', () => {
+      const page = create();
+      page.openNewRule();
+      const event = pasteEvent('consum|lidl\r\nspar');
+      page.onPatternPaste(event);
+      expect(page.ruleForm.patterns).toEqual(['consum', 'lidl', 'spar']);
+      expect(event.preventDefault).toHaveBeenCalled();
+    });
+
+    it('pegar una sola palabra deja el pegado normal del navegador', () => {
+      const page = create();
+      page.openNewRule();
+      const event = pasteEvent('consum');
+      page.onPatternPaste(event);
+      expect(page.ruleForm.patterns).toEqual([]);
+      expect(event.preventDefault).not.toHaveBeenCalled();
+    });
+
+    it('removePattern quita solo esa palabra y no toca la regla listada', () => {
+      const page = create();
+      page.openEditRule(rule);
+      page.removePattern('MERCADONA');
+      expect(page.ruleForm.patterns).toEqual(['LIDL']);
+      expect(rule.patterns).toEqual(['MERCADONA', 'LIDL']);
+    });
+
+    it('saveRule incluye la palabra escrita aunque no se haya pulsado Enter', () => {
+      const page = create();
+      page.openNewRule();
+      page.newPattern = 'consum';
+      page.saveRule();
+      expect(api.createCategoryRule).toHaveBeenCalledWith({ patterns: ['consum'], categoryId: categories[0].id });
+    });
+
+    it('saveRule sin palabras avisa y no llama a la API', () => {
+      const page = create();
+      page.openNewRule();
+      page.saveRule();
+      expect(page.ruleError).toBe('Añade al menos una palabra.');
+      expect(api.createCategoryRule).not.toHaveBeenCalled();
+    });
+
+    it('removeRule resume las palabras si la regla tiene muchas', () => {
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      const page = create();
+      page.removeRule({ ...rule, patterns: ['a', 'b', 'c', 'd', 'e'] });
+      expect(confirmSpy).toHaveBeenCalledWith('¿Eliminar la regla de "Alimentación" (a, b, c y 2 más)?');
+      page.removeRule(rule);
+      expect(confirmSpy).toHaveBeenLastCalledWith('¿Eliminar la regla de "Alimentación" (MERCADONA, LIDL)?');
     });
 
     it('removeRule no borra sin confirmar y borra confirmando', () => {

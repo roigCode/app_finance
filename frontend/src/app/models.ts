@@ -147,12 +147,12 @@ export interface RecurringBudget {
 
 export interface CategoryRule {
   id?: number;
-  pattern: string;
+  patterns: string[];
   category: Category;
 }
 
 export interface RuleRequest {
-  pattern: string;
+  patterns: string[];
   categoryId: number;
 }
 

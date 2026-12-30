@@ -181,9 +181,9 @@
     <button class="btn primary" (click)="openNewRule()">+ Nueva regla</button>
   </div>
   <p class="muted rules-hint">
-    Al importar, los movimientos sin categoría se asignan a la primera regla cuyo texto
-    aparezca en la descripción (sin distinguir mayúsculas ni acentos). Puedes poner varias
-    alternativas separadas por <code>|</code>, p. ej. <code>consum|lidl|spar</code>.
+    Al importar, los movimientos sin categoría se asignan a la primera regla (de la más
+    antigua a la más reciente) con alguna palabra que aparezca en la descripción, sin distinguir
+    mayúsculas ni acentos. Cada regla admite tantas palabras como necesites.
     Al crear o editar una regla, los movimientos en "Otros gastos/ingresos" que coincidan
     se recategorizan automáticamente.
   </p>
@@ -198,10 +198,27 @@
       <p class="amount-expense">{{ ruleError }}</p>
     }
     <form (ngSubmit)="saveRule()" class="form-row">
-      <label>Patrón
-        <input type="text" [(ngModel)]="ruleForm.pattern" name="pattern"
-               placeholder="consum|lidl|spar" required>
-      </label>
+      <div class="patterns-field">
+        <label>Palabras
+          <input type="text" [(ngModel)]="newPattern" name="newPattern" autocomplete="off"
+                 placeholder="Escribe una palabra y pulsa Enter" aria-describedby="patterns-hint"
+                 (keydown.enter)="$event.preventDefault(); addPattern()"
+                 (paste)="onPatternPaste($event)">
+        </label>
+        <p id="patterns-hint" class="muted form-hint">
+          Puedes pegar varias a la vez separadas por <code>|</code>, p. ej. <code>consum|lidl|spar</code>.
+        </p>
+        @if (ruleForm.patterns.length) {
+          <ul class="pattern-list" aria-label="Palabras de la regla">
+            @for (p of ruleForm.patterns; track p) {
+              <li class="chip">{{ p }}
+                <button type="button" class="chip-remove" [attr.aria-label]="'Quitar ' + p"
+                        (click)="removePattern(p)">✕</button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
       <label>Categoría
         <select [(ngModel)]="ruleForm.categoryId" name="categoryId" required>
           @for (o of orderedCategories; track o.cat.id) {
@@ -216,12 +233,18 @@
 
   <table class="data">
     <thead>
-      <tr><th>Patrón</th><th>Categoría</th><th></th></tr>
+      <tr><th>Palabras</th><th>Categoría</th><th></th></tr>
     </thead>
     <tbody>
       @for (r of rules; track r.id) {
         <tr>
-          <td><code>{{ r.pattern }}</code></td>
+          <td>
+            <div class="pattern-list">
+              @for (p of r.patterns; track p) {
+                <code>{{ p }}</code>
+              }
+            </div>
+          </td>
           <td>
             <span class="chip"><span class="dot" [style.background]="r.category.color"></span>{{ r.category.name }}</span>
             <span class="scope-tag" [class.global]="!r.category.account">{{ scopeLabel(r.category) }}</span>

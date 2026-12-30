@@ -100,10 +100,13 @@ Base: `/api/category-rules`.
 
 La gestión de reglas vive en la **página de Categorías** (`pages/categories`), en la sección "Reglas de categorización automática".
 
-- Tabla de reglas con patrón y categoría (con su etiqueta de ámbito). El patrón se muestra en JetBrains Mono 12px sobre `--surface-2` con radio 6px; la categoría, como **chip** con punto de color y su mini-pill de ámbito (sistema de diseño).
-- El formulario de alta/edición se abre en un **diálogo modal** (`<dialog>` nativo con `showModal()`), centrado en el viewport sin importar el scroll, con focus-trap, cierre con `Escape` (limpia el error) y devolución del foco al botón disparador. Campos: **Patrón** (placeholder `consum|lidl|spar`) y **Categoría** (desplegable ordenado padre→subcategoría con ámbito).
+- Tabla de reglas con sus palabras y su categoría (con su etiqueta de ámbito). Cada palabra se muestra en JetBrains Mono 12px sobre `--surface-2` con radio 6px; la categoría, como **chip** con punto de color y su mini-pill de ámbito (sistema de diseño).
+- El formulario de alta/edición se abre en un **diálogo modal** (`<dialog>` nativo con `showModal()`), centrado en el viewport sin importar el scroll, con focus-trap, cierre con `Escape` (limpia el error) y devolución del foco al botón disparador. Campos: **Palabras** y **Categoría** (desplegable ordenado padre→subcategoría con ámbito).
+- **Palabras** es un campo de etiquetas: `Enter` añade la palabra escrita como chip y su ✕ la quita. Se pueden añadir varias de golpe escribiéndolas o pegándolas separadas por `|` (al pegar, también por saltos de línea). Las vacías y repetidas se omiten. Al guardar se incluye la palabra escrita aunque no se haya pulsado `Enter`; sin ninguna palabra se avisa ("Añade al menos una palabra.") y no se envía.
+- Si el backend rechaza la regla, el diálogo muestra su motivo (`detail`).
+- La confirmación de borrado muestra la categoría y las tres primeras palabras ("… y N más").
 - Tras guardar, se muestra un mensaje con el resultado: cuántos movimientos de "Otros gastos/ingresos" se recategorizaron, o que ninguno coincidió.
-- Texto de ayuda que explica la sintaxis del patrón y el uso de `\|` como separador de alternativas.
+- Texto de ayuda que explica la coincidencia, el orden por antigüedad y cómo pegar varias palabras con `|`.
 
 ## 8. Validaciones y errores
 
@@ -145,5 +148,5 @@ Contexto `categorization` (arquitectura hexagonal + DDD, migrado en H6):
 - La guarda de borrado de categorías con reglas se resuelve vía `categories/infrastructure/persistence/CategoryReferencesAdapter` apuntando a `CategoryRuleJpaRepository.existsByCategoryId`.
 - Esquema: `db/migration/V2__category_rules.sql` y `V9__category_rule_patterns.sql`.
 - Tests: dominio (`categorization/domain/CategoryRuleTest`, `PatternMatcherTest`), aplicación (`categorization/application/CategoryRuleServiceTest`, todas las ramas), adaptadores (`CategoryRulePersistenceAdapterTest` round-trip + read model + `existsByCategory` + orden por antigüedad, `CategoryRulePatternsMigrationTest` con los datos antiguos sobre la `V9`, `RuleCategoryCatalogAdapterTest`, `TransactionRecategorizerAdapterTest`) y contrato HTTP (`categorization/infrastructure/web/CategoryRuleControllerMvcTest`: validación de `CategoryRuleRequest`→400, forma JSON `{rule, recategorized}`, `DomainException`→`problem+json` con categoría no válida→400 y regla no encontrada→404). Normalización: `shared/domain/TextNormalizerTest`.
-- Frontend: sección de reglas en `pages/categories/` (`categories.ts`, `categories.html`), modelos `CategoryRule` / `RuleRequest` / `RuleSaveResult` en `models.ts`.
+- Frontend: sección de reglas en `pages/categories/` (`categories.ts`, `categories.html`), modelos `CategoryRule` / `RuleRequest` / `RuleSaveResult` en `models.ts`. Tests: `categories.spec.ts` (Vitest) y `e2e/categories.spec.ts` (Playwright).
 - Relacionado: PRD Importación de extractos, PRD Categorías, PRD Movimientos.
