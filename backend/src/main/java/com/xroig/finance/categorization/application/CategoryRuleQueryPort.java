@@ -8,6 +8,7 @@ import java.util.Optional;
 /** Read-side port (CQRS): assembles {@link CategoryRuleView} read models for the UI. */
 public interface CategoryRuleQueryPort {
 
+    /** Every rule, oldest first: when several match a movement, the first one wins. */
     List<CategoryRuleView> findAll();
 
     Optional<CategoryRuleView> findById(CategoryRuleId id);

@@ -10,7 +10,7 @@ tags: [prd, dominio/importacion]
 |---|---|
 | Estado | Implementado |
 | Versión | 1.1 |
-| Última actualización | 2026-06-27 |
+| Última actualización | 2026-12-30 |
 | Dominio | Importación (CSV/Excel → movimientos y transferencias) |
 | Responsable | Equipo Mis Finanzas |
 
@@ -79,7 +79,7 @@ La importación **no tiene tablas propias**: crea `transactions` y `transfers`. 
 | RN-7 | **Tipo**: si hay columna `tipo` (`ingreso/income/i`, `gasto/expense/g/e`) se usa; si no, importe negativo = gasto, positivo = ingreso. |
 | RN-8 | **Cuenta**: si hay columna `cuenta` se busca por nombre (sin distinguir mayúsculas); si no, se usa la **cuenta por defecto** del formulario; si tampoco, error de fila. Las cuentas **deben existir** (no se crean). |
 | RN-9 | **Categoría con columna**: se busca por nombre entre las visibles para la cuenta (una categoría de la cuenta gana a una global homónima); si no existe, **se crea global** con el tipo de la fila y color `#64748b`. |
-| RN-10 | **Categoría sin columna**: se aplica la **primera regla** de categorización que coincida (del tipo correcto y visible para la cuenta); si ninguna coincide, va a la categoría de respaldo "Otros gastos" / "Otros ingresos". |
+| RN-10 | **Categoría sin columna**: se aplica la **primera regla** de categorización que coincida, de la más antigua a la más reciente (del tipo correcto y visible para la cuenta); si ninguna coincide, va a la categoría de respaldo "Otros gastos" / "Otros ingresos". |
 | RN-11 | **Fecha de operación**: si la columna `mas datos`/`observaciones` empieza por "Fecha de operación: …", esa fecha **prevalece** sobre la columna `fecha`, y ese texto no se añade a la descripción. |
 | RN-12 | La **descripción** se compone de `descripcion`/`concepto`/`movimiento` y se le anexa `mas datos` con " — " (salvo que sea la fecha de operación). |
 
@@ -148,13 +148,12 @@ Componente reutilizable `components/import-dialog.ts` (`ImportDialog`), con `@In
 | Tema | Situación actual | Decisión pendiente / deuda |
 |---|---|---|
 | Categorías autocreadas globales | Al importar a una cuenta concreta, una categoría desconocida se crea **global**, no acotada a esa cuenta. | Decidir si debería crearse acotada a la cuenta de destino. |
-| Orden de reglas no determinista | La primera regla que coincide gana, pero el orden es el de `findAll()` (sin garantía). | Definir un orden/prioridad explícito (deuda compartida con el PRD Reglas de categorización). |
 | Importación a ciegas | No hay vista previa: las filas se guardan al confirmar. | Añadir previsualización antes de persistir (ver backlog). |
 
 ## 12. Referencias de código
 
 - Backend (contexto `imports`): caso de uso `imports/application/ImportService.java` (+ `ImportResult`, puertos de entrada `port/ImportTransactions`/`ImportTransfers`, puerto de lectura `ImportFileReader`); dominio `imports/domain/` (`ImportRow` + puertos de salida `AccountDirectory`/`CategoryDirectory`/`RuleDirectory`/`MovementWriter`/`TransferWriter`); infraestructura `imports/infrastructure/parser/ImportFileParser.java` (parser ACL) y `imports/infrastructure/bridge/*Adapter.java` (delegan en los casos de uso de los otros contextos).
 - Endpoints (delegan en los puertos de entrada): `transactions/infrastructure/web/TransactionController.java` (`/import`), `transfers/infrastructure/web/TransferController.java` (`/import`).
-- Auto-categorización: `categorization/domain/PatternMatcher.java` (`matches`), reglas en `category_rules` leídas vía `RuleDirectory`.
+- Auto-categorización: `categorization/domain/PatternMatcher.java` (`matches`), reglas en `category_rules`/`category_rule_patterns` leídas vía `RuleDirectory`.
 - Frontend: `components/import-dialog.ts`; se invoca desde `pages/transactions/`. Modelo `ImportResult` en `models.ts`.
 - Relacionado: PRD Movimientos, PRD Transferencias, PRD Reglas de categorización, PRD Cuentas, PRD Categorías.

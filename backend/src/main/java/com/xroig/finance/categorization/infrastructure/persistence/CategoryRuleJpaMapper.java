@@ -6,6 +6,8 @@ import com.xroig.finance.categorization.domain.CategoryRule;
 import com.xroig.finance.categorization.domain.CategoryRuleId;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+
 /**
  * Translates between the pure {@link CategoryRule} aggregate and its {@link
  * CategoryRuleJpaEntity}. On write it resolves the target category from its id via {@code
@@ -21,7 +23,7 @@ public class CategoryRuleJpaMapper {
     }
 
     public CategoryRule toDomain(CategoryRuleJpaEntity entity) {
-        return CategoryRule.rehydrate(new CategoryRuleId(entity.getId()), entity.getPattern(),
+        return CategoryRule.rehydrate(new CategoryRuleId(entity.getId()), entity.getPatterns(),
                 new CategoryId(entity.getCategory().getId()));
     }
 
@@ -30,7 +32,7 @@ public class CategoryRuleJpaMapper {
         if (rule.id() != null) {
             entity.setId(rule.id().value());
         }
-        entity.setPattern(rule.pattern());
+        entity.setPatterns(new ArrayList<>(rule.patterns()));
         entity.setCategory(categories.getReferenceById(rule.categoryId().value()));
         return entity;
     }

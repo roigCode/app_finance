@@ -59,7 +59,7 @@ class CategoryRuleServiceTest {
 
     @Test
     void findAll_delegatesToQueries() {
-        List<CategoryRuleView> views = List.of(view(1L, "lidl"));
+        List<CategoryRuleView> views = List.of(view(1L, List.of("lidl")));
         when(queries.findAll()).thenReturn(views);
         assertThat(service.findAll()).isEqualTo(views);
     }
@@ -76,7 +76,7 @@ class CategoryRuleServiceTest {
     void create_unknownCategory_throwsValidation() {
         when(categories.find(targetId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.create(new RuleCommand("lidl", 10L)))
+        assertThatThrownBy(() -> service.create(new RuleCommand(List.of("lidl"), 10L)))
                 .isInstanceOf(ValidationException.class)
                 .hasMessage("Categoría no válida");
         verify(rules, never()).save(any());
@@ -87,17 +87,17 @@ class CategoryRuleServiceTest {
         RuleCategory global = new RuleCategory(targetId, TransactionType.EXPENSE, null);
         when(categories.find(targetId)).thenReturn(Optional.of(global));
         when(categories.fallbackFor(TransactionType.EXPENSE)).thenReturn(Optional.of(fallbackId));
-        when(rules.save(any())).thenReturn(saved("lidl|mercadona"));
+        when(rules.save(any())).thenReturn(saved(List.of("lidl", "mercadona")));
         when(transactions.candidatesIn(fallbackId)).thenReturn(List.of(
                 candidate(1L, "Compra MERCADONA centro", corriente),
                 candidate(2L, "Pago farmacia", corriente),
                 candidate(3L, "LIDL", ahorro)));
-        when(queries.findById(new CategoryRuleId(1L))).thenReturn(Optional.of(view(1L, "lidl|mercadona")));
+        when(queries.findById(new CategoryRuleId(1L))).thenReturn(Optional.of(view(1L, List.of("lidl", "mercadona"))));
 
-        RuleSaved result = service.create(new RuleCommand("  lidl|mercadona  ", 10L));
+        RuleSaved result = service.create(new RuleCommand(List.of("  lidl", "mercadona  "), 10L));
 
         assertThat(result.recategorized()).isEqualTo(2);
-        assertThat(result.rule().pattern()).isEqualTo("lidl|mercadona");
+        assertThat(result.rule().patterns()).containsExactly("lidl", "mercadona");
         verify(transactions).reassign(movedCaptor.capture(), eqTarget());
         assertThat(movedCaptor.getValue()).containsExactly(new TransactionId(1L), new TransactionId(3L));
     }
@@ -107,13 +107,13 @@ class CategoryRuleServiceTest {
         RuleCategory bound = new RuleCategory(targetId, TransactionType.EXPENSE, corriente);
         when(categories.find(targetId)).thenReturn(Optional.of(bound));
         when(categories.fallbackFor(TransactionType.EXPENSE)).thenReturn(Optional.of(fallbackId));
-        when(rules.save(any())).thenReturn(saved("mercadona"));
+        when(rules.save(any())).thenReturn(saved(List.of("mercadona")));
         when(transactions.candidatesIn(fallbackId)).thenReturn(List.of(
                 candidate(1L, "MERCADONA", corriente),
                 candidate(2L, "MERCADONA", ahorro)));
-        when(queries.findById(new CategoryRuleId(1L))).thenReturn(Optional.of(view(1L, "mercadona")));
+        when(queries.findById(new CategoryRuleId(1L))).thenReturn(Optional.of(view(1L, List.of("mercadona"))));
 
-        RuleSaved result = service.create(new RuleCommand("mercadona", 10L));
+        RuleSaved result = service.create(new RuleCommand(List.of("mercadona"), 10L));
 
         assertThat(result.recategorized()).isEqualTo(1);
         verify(transactions).reassign(movedCaptor.capture(), eqTarget());
@@ -125,10 +125,10 @@ class CategoryRuleServiceTest {
         RuleCategory global = new RuleCategory(targetId, TransactionType.EXPENSE, null);
         when(categories.find(targetId)).thenReturn(Optional.of(global));
         when(categories.fallbackFor(TransactionType.EXPENSE)).thenReturn(Optional.empty());
-        when(rules.save(any())).thenReturn(saved("lidl"));
-        when(queries.findById(new CategoryRuleId(1L))).thenReturn(Optional.of(view(1L, "lidl")));
+        when(rules.save(any())).thenReturn(saved(List.of("lidl")));
+        when(queries.findById(new CategoryRuleId(1L))).thenReturn(Optional.of(view(1L, List.of("lidl"))));
 
-        RuleSaved result = service.create(new RuleCommand("lidl", 10L));
+        RuleSaved result = service.create(new RuleCommand(List.of("lidl"), 10L));
 
         assertThat(result.recategorized()).isZero();
         verify(transactions, never()).candidatesIn(any());
@@ -141,10 +141,10 @@ class CategoryRuleServiceTest {
         when(categories.find(fallbackId)).thenReturn(Optional.of(global));
         when(categories.fallbackFor(TransactionType.EXPENSE)).thenReturn(Optional.of(fallbackId));
         when(rules.save(any())).thenReturn(
-                CategoryRule.rehydrate(new CategoryRuleId(1L), "lidl", fallbackId));
-        when(queries.findById(new CategoryRuleId(1L))).thenReturn(Optional.of(view(1L, "lidl")));
+                CategoryRule.rehydrate(new CategoryRuleId(1L), List.of("lidl"), fallbackId));
+        when(queries.findById(new CategoryRuleId(1L))).thenReturn(Optional.of(view(1L, List.of("lidl"))));
 
-        RuleSaved result = service.create(new RuleCommand("lidl", 100L));
+        RuleSaved result = service.create(new RuleCommand(List.of("lidl"), 100L));
 
         assertThat(result.recategorized()).isZero();
         verify(transactions, never()).candidatesIn(any());
@@ -156,7 +156,7 @@ class CategoryRuleServiceTest {
     void update_notFound_throws404() {
         when(rules.findById(new CategoryRuleId(5L))).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(5L, new RuleCommand("lidl", 10L)))
+        assertThatThrownBy(() -> service.update(5L, new RuleCommand(List.of("lidl"), 10L)))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Regla no encontrada");
         verify(categories, never()).find(any());
@@ -165,10 +165,10 @@ class CategoryRuleServiceTest {
     @Test
     void update_unknownCategory_throwsValidation_after404Check() {
         when(rules.findById(new CategoryRuleId(5L)))
-                .thenReturn(Optional.of(CategoryRule.rehydrate(new CategoryRuleId(5L), "viejo", targetId)));
+                .thenReturn(Optional.of(CategoryRule.rehydrate(new CategoryRuleId(5L), List.of("viejo"), targetId)));
         when(categories.find(targetId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(5L, new RuleCommand("lidl", 10L)))
+        assertThatThrownBy(() -> service.update(5L, new RuleCommand(List.of("lidl"), 10L)))
                 .isInstanceOf(ValidationException.class)
                 .hasMessage("Categoría no válida");
         verify(rules, never()).save(any());
@@ -176,36 +176,36 @@ class CategoryRuleServiceTest {
 
     @Test
     void update_appliesNewPatternAndCategory() {
-        CategoryRule existing = CategoryRule.rehydrate(new CategoryRuleId(5L), "viejo", new CategoryId(20L));
+        CategoryRule existing = CategoryRule.rehydrate(new CategoryRuleId(5L), List.of("viejo"), new CategoryId(20L));
         when(rules.findById(new CategoryRuleId(5L))).thenReturn(Optional.of(existing));
         RuleCategory global = new RuleCategory(targetId, TransactionType.INCOME, null);
         when(categories.find(targetId)).thenReturn(Optional.of(global));
         when(categories.fallbackFor(TransactionType.INCOME)).thenReturn(Optional.of(fallbackId));
         when(rules.save(existing)).thenReturn(existing);
         when(transactions.candidatesIn(fallbackId)).thenReturn(List.of(candidate(7L, "Nómina", corriente)));
-        when(queries.findById(new CategoryRuleId(5L))).thenReturn(Optional.of(view(5L, "nomina")));
+        when(queries.findById(new CategoryRuleId(5L))).thenReturn(Optional.of(view(5L, List.of("nomina"))));
 
-        RuleSaved result = service.update(5L, new RuleCommand("nomina", 10L));
+        RuleSaved result = service.update(5L, new RuleCommand(List.of("nomina"), 10L));
 
-        assertThat(existing.pattern()).isEqualTo("nomina");
+        assertThat(existing.patterns()).containsExactly("nomina");
         assertThat(existing.categoryId()).isEqualTo(targetId);
         assertThat(result.recategorized()).isEqualTo(1);
     }
 
     // ---------- helpers ----------
 
-    private CategoryRule saved(String pattern) {
-        return CategoryRule.rehydrate(new CategoryRuleId(1L), pattern, targetId);
+    private CategoryRule saved(List<String> patterns) {
+        return CategoryRule.rehydrate(new CategoryRuleId(1L), patterns, targetId);
     }
 
     private RecategorizationCandidate candidate(long id, String description, AccountId account) {
         return new RecategorizationCandidate(new TransactionId(id), description, account);
     }
 
-    private CategoryRuleView view(long id, String pattern) {
+    private CategoryRuleView view(long id, List<String> patterns) {
         CategoryView category = new CategoryView(targetId.value(), "Supermercado",
                 TransactionType.EXPENSE, "#000000", null, null);
-        return new CategoryRuleView(id, pattern, category);
+        return new CategoryRuleView(id, patterns, category);
     }
 
     private CategoryId eqTarget() {

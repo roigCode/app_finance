@@ -101,14 +101,14 @@ class ImportBridgeAdaptersTest {
     }
 
     @Test
-    void ruleDirectory_mapsPatternAndTargetScope() {
+    void ruleDirectory_mapsPatternsAndTargetScope() {
         CategoryView global = new CategoryView(7L, "Super", TransactionType.EXPENSE, "#fff", null, null);
-        when(ruleQueries.findAll()).thenReturn(List.of(new CategoryRuleView(1L, "lidl|mercadona", global)));
+        when(ruleQueries.findAll()).thenReturn(List.of(new CategoryRuleView(1L, List.of("lidl", "mercadona"), global)));
 
         List<ImportRule> all = new RuleDirectoryAdapter(ruleQueries).all();
 
         assertThat(all).singleElement().satisfies(r -> {
-            assertThat(r.pattern()).isEqualTo("lidl|mercadona");
+            assertThat(r.patterns()).containsExactly("lidl", "mercadona");
             assertThat(r.categoryId()).isEqualTo(7);
             assertThat(r.categoryType()).isEqualTo(TransactionType.EXPENSE);
             assertThat(r.categoryAccountId()).isNull();

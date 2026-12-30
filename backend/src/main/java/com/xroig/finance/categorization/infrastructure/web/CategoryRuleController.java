@@ -32,7 +32,7 @@ import java.util.List;
  */
 @RestController
 @RequestMapping("/api/category-rules")
-@Tag(name = "Reglas de categorización", description = "Reglas de patrón (alternativas separadas por '|', insensibles a mayúsculas/acentos) que auto-categorizan movimientos importados sin categoría, moviendo también los que ya cayeron en el fallback 'Otros gastos'/'Otros ingresos'.")
+@Tag(name = "Reglas de categorización", description = "Reglas con una lista de palabras (basta con que coincida una, sin distinguir mayúsculas/acentos) que auto-categorizan movimientos importados sin categoría, moviendo también los que ya cayeron en el fallback 'Otros gastos'/'Otros ingresos'.")
 public class CategoryRuleController {
 
     private final FindRules findRules;
@@ -55,18 +55,18 @@ public class CategoryRuleController {
         return findRules.findAll();
     }
 
-    @Operation(summary = "Crear regla", description = "Al crearla se aplica de inmediato a los movimientos ya existentes en el fallback que coincidan con el patrón.")
+    @Operation(summary = "Crear regla", description = "Al crearla se aplica de inmediato a los movimientos ya existentes en el fallback que coincidan con alguna palabra.")
     @ApiResponse(responseCode = "201", description = "Regla creada, junto con el número de movimientos recategorizados")
-    @ApiResponse(responseCode = "400", description = "Patrón vacío o categoría no válida", content = @Content)
+    @ApiResponse(responseCode = "400", description = "Sin palabras, palabra demasiado larga o categoría no válida", content = @Content)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public RuleSaved create(@Valid @RequestBody CategoryRuleRequest request) {
         return createRule.create(toCommand(request));
     }
 
-    @Operation(summary = "Actualizar regla", description = "Al guardar se vuelve a aplicar a los movimientos del fallback que coincidan con el nuevo patrón/categoría.")
+    @Operation(summary = "Actualizar regla", description = "Al guardar se vuelve a aplicar a los movimientos del fallback que coincidan con las nuevas palabras/categoría.")
     @ApiResponse(responseCode = "200", description = "Regla actualizada, junto con el número de movimientos recategorizados")
-    @ApiResponse(responseCode = "400", description = "Patrón vacío o categoría no válida", content = @Content)
+    @ApiResponse(responseCode = "400", description = "Sin palabras, palabra demasiado larga o categoría no válida", content = @Content)
     @ApiResponse(responseCode = "404", description = "Regla no encontrada", content = @Content)
     @PutMapping("/{id}")
     public RuleSaved update(@PathVariable Long id, @Valid @RequestBody CategoryRuleRequest request) {
@@ -82,6 +82,6 @@ public class CategoryRuleController {
     }
 
     private static RuleCommand toCommand(CategoryRuleRequest r) {
-        return new RuleCommand(r.pattern(), r.categoryId());
+        return new RuleCommand(r.patterns(), r.categoryId());
     }
 }

@@ -55,7 +55,7 @@ public class CategoryRuleService implements FindRules, CreateRule, UpdateRule, D
     @Override
     public RuleSaved create(RuleCommand command) {
         RuleCategory target = requireCategory(command.categoryId());
-        CategoryRule saved = rules.save(CategoryRule.create(command.pattern(), target.id()));
+        CategoryRule saved = rules.save(CategoryRule.create(command.patterns(), target.id()));
         return new RuleSaved(view(saved.id()), applyRule(saved, target));
     }
 
@@ -64,7 +64,7 @@ public class CategoryRuleService implements FindRules, CreateRule, UpdateRule, D
         CategoryRule existing = rules.findById(new CategoryRuleId(id))
                 .orElseThrow(() -> new NotFoundException("Regla no encontrada"));
         RuleCategory target = requireCategory(command.categoryId());
-        existing.changeTo(command.pattern(), target.id());
+        existing.changeTo(command.patterns(), target.id());
         CategoryRule saved = rules.save(existing);
         return new RuleSaved(view(saved.id()), applyRule(saved, target));
     }
